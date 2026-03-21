@@ -116,14 +116,14 @@ Two verification modes, chosen at runtime based on cost/security trade-off:
 ### Project Scope & Technical Achievements
 
 **What's Implemented:**
-- ✅ Commit-reveal-prove architecture (anti-cheat + efficiency)
-- ✅ ACO solver (pheromone-based path exploration with ~95% optimal-hit rate)
-- ✅ Dual-backend proof system (hash-zk + Groth16, 50:1 compression)
-- ✅ Gas optimizations (bytes32 salts, loop unchecking, early breaks → 16–18% savings)
-- ✅ Cost-safe mode (user-facing guardrails + server enforcement)
-- ✅ Live metrics dashboard (real-time backend comparison, gas analysis)
-- ✅ Security hardening (session binding, nonce tracking, artifact verification)
-- ✅ Full test coverage (9/9 Solidity tests, TypeScript integration tests)
+-   Commit-reveal-prove architecture (anti-cheat + efficiency)
+-   ACO solver (pheromone-based path exploration with ~95% optimal-hit rate)
+-   Dual-backend proof system (hash-zk + Groth16, 50:1 compression)
+-   Gas optimizations (bytes32 salts, loop unchecking, early breaks → 16–18% savings)
+-   Cost-safe mode (user-facing guardrails + server enforcement)
+-   Live metrics dashboard (real-time backend comparison, gas analysis)
+-   Security hardening (session binding, nonce tracking, artifact verification)
+-   Full test coverage (9/9 Solidity tests, TypeScript integration tests)
 
 **What's Portfolio-Ready:**
 - Demonstrates **full-stack verifiable autonomy**: from off-chain agent → on-chain settlement
