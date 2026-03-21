@@ -1,0 +1,6 @@
+1,1,0,main.pathHashField
+2,2,0,main.challengeField
+3,3,0,main.routeNonce
+4,4,0,main.routeDigest
+5,5,0,main.combined
+6,-1,0,main.witnessBinding

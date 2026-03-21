@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PoUW Maze Ant Farm</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #0b1220;
+        --panel: #121a2b;
+        --text: #dbe6ff;
+        --muted: #95a8d6;
+        --accent: #7aa2ff;
+        --good: #37d67a;
+        --warn: #f7c948;
+        --food: #ff7b72;
+        --trail: #a78bfa;
+        --best: #37d67a;
+        --ant: #ffd166;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: radial-gradient(circle at top, #121b30, var(--bg));
+        color: var(--text);
+        font: 14px/1.4 Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial;
+      }
+      .wrap {
+        max-width: 1120px;
+        margin: 24px auto;
+        padding: 0 16px;
+      }
+      .title {
+        margin: 0 0 8px;
+        font-size: 28px;
+      }
+      .sub {
+        margin: 0 0 16px;
+        color: var(--muted);
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: 2fr 1fr;
+        gap: 16px;
+      }
+      .panel {
+        background: linear-gradient(180deg, #16213a, var(--panel));
+        border: 1px solid #233251;
+        border-radius: 14px;
+        padding: 14px;
+      }
+      canvas {
+        width: 100%;
+        aspect-ratio: 1;
+        background: #0f1728;
+        border-radius: 12px;
+        border: 1px solid #253455;
+      }
+      .actions {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+      .button {
+        width: 100%;
+        border: 0;
+        border-radius: 10px;
+        background: var(--accent);
+        color: #0b1220;
+        font-weight: 700;
+        padding: 10px 12px;
+        cursor: pointer;
+      }
+      .button:disabled {
+        opacity: .6;
+        cursor: wait;
+      }
+      .button.secondary {
+        background: #24324e;
+        color: var(--text);
+      }
+      .pill {
+        margin-top: 10px;
+        padding: 8px 10px;
+        border-radius: 999px;
+        font-weight: 700;
+        text-align: center;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        word-break: break-word;
+        max-width: 100%;
+      }
+      .pill.good { background: color-mix(in oklab, var(--good) 24%, transparent); color: var(--good); }
+      .pill.warn { background: color-mix(in oklab, var(--warn) 24%, transparent); color: var(--warn); }
+      .kv { margin: 10px 0 0; display: grid; grid-template-columns: 1fr auto; gap: 6px; }
+      .kv div { padding: 6px 0; border-bottom: 1px dashed #2a3a5e; }
+      .muted { color: var(--muted); }
+      .small { font-size: 12px; word-break: break-all; }
+      .section-title {
+        margin: 14px 0 8px;
+        font-size: 12px;
+        letter-spacing: .12em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+      .legend { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+      .legend span { padding: 6px 10px; border-radius: 999px; background: #0f1728; border: 1px solid #253455; }
+      .legend .swatch {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border-radius: 999px;
+        margin-right: 8px;
+        vertical-align: middle;
+      }
+      .leaderboard {
+        display: grid;
+        gap: 8px;
+        margin-top: 10px;
+      }
+      .leaderboard.empty {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .leaderboard-item {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 10px;
+        padding: 10px;
+        background: #0f1728;
+        border: 1px solid #253455;
+        border-radius: 12px;
+      }
+      .leaderboard-rank {
+        width: 30px;
+        height: 30px;
+        display: grid;
+        place-items: center;
+        border-radius: 999px;
+        font-weight: 800;
+        color: #08111f;
+      }
+      .leaderboard-main {
+        min-width: 0;
+      }
+      .leaderboard-name {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-weight: 700;
+      }
+      .leaderboard-meta {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 4px 10px;
+        margin-top: 6px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .competition-board {
+        display: grid;
+        gap: 8px;
+        margin-top: 10px;
+      }
+      .competition-board.empty {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .competition-item {
+        display: grid;
+        grid-template-columns: auto 1fr auto;
+        align-items: center;
+        gap: 10px;
+        padding: 10px;
+        background: #0f1728;
+        border: 1px solid #253455;
+        border-radius: 12px;
+      }
+      .competition-badge {
+        width: 28px;
+        height: 28px;
+        border-radius: 999px;
+        display: grid;
+        place-items: center;
+        font-weight: 800;
+        color: #08111f;
+      }
+      .competition-main {
+        min-width: 0;
+      }
+      .competition-title {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-weight: 700;
+      }
+      .competition-meta {
+        margin-top: 4px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .competition-status {
+        padding: 6px 9px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: .05em;
+        border: 1px solid #253455;
+        background: #121a2b;
+      }
+      .competition-status.winner {
+        background: color-mix(in oklab, var(--good) 22%, transparent);
+        color: var(--good);
+        border-color: color-mix(in oklab, var(--good) 45%, #253455);
+      }
+      .competition-status.racing {
+        background: color-mix(in oklab, var(--accent) 18%, transparent);
+        color: var(--text);
+      }
+      .competition-status.chasing {
+        background: color-mix(in oklab, var(--warn) 16%, transparent);
+        color: var(--warn);
+      }
+      .competition-status.finished {
+        color: var(--muted);
+      }
+      @media (max-width: 960px) { .grid { grid-template-columns: 1fr; } }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1 class="title">PoUW Maze Colony Demo</h1>
+      <p class="sub">Five ants explore with ACO pheromone updates. The winner is accepted only after commit-challenge-reveal verification, so only the true shortest route is rewarded.</p>
+      <div class="grid">
+        <section class="panel">
+          <canvas id="map" width="900" height="900"></canvas>
+        </section>
+        <aside class="panel">
+          <div class="actions">
+            <button id="run" class="button">Run Maze Simulation</button>
+            <button id="complexity" class="button secondary">Increase Complexity</button>
+          </div>
+          <div class="section-title">Algorithm mode</div>
+          <div class="kv">
+            <div class="muted">Solver</div>
+            <div>
+              <select id="algorithmMode" class="button secondary" style="padding:6px 10px;height:34px;">
+                <option value="aco" selected>ACO (meta-heuristic)</option>
+                <option value="bfs">BFS (deterministic shortest)</option>
+                <option value="astar">A* (heuristic shortest)</option>
+              </select>
+            </div>
+            <div class="muted">Cost-safe mode</div>
+            <div>
+              <label style="display:flex;align-items:center;gap:8px;justify-content:flex-end;">
+                <input id="costSafeMode" type="checkbox" checked />
+                <span class="muted" style="font-size:12px;">Cap complexity + block costly L1 paths</span>
+              </label>
+            </div>
+            <div class="muted">Competitive mode</div>
+            <div>
+              <label style="display:flex;align-items:center;gap:8px;justify-content:flex-end;">
+                <input id="competitiveMode" type="checkbox" />
+                <span class="muted" style="font-size:12px;">Rotate winner ant</span>
+              </label>
+            </div>
+          </div>
+          <div id="acoControls">
+            <div class="section-title">ACO tuning</div>
+            <div class="kv">
+              <div class="muted">Ants <span id="acoAntsValue">28</span></div>
+              <div><input id="acoAnts" type="range" min="4" max="10" step="1" value="6" style="width:100%" /></div>
+              <div class="muted">Generations <span id="acoGenerationsValue">220</span></div>
+              <div><input id="acoGenerations" type="range" min="20" max="500" step="10" value="220" style="width:100%" /></div>
+              <div class="muted">Evaporation <span id="acoEvaporationValue">0.85</span></div>
+              <div><input id="acoEvaporation" type="range" min="0.50" max="0.99" step="0.01" value="0.85" style="width:100%" /></div>
+              <div class="muted">Tune trials</div>
+              <div>
+                <select id="acoTrials" class="button secondary" style="padding:6px 10px;height:34px;">
+                  <option value="4">4</option>
+                  <option value="8" selected>8</option>
+                  <option value="12">12</option>
+                  <option value="20">20</option>
+                </select>
+              </div>
+            </div>
+            <button id="acoTune" class="button secondary" style="margin-top:10px;">Preview ACO hit rate + latency</button>
+          </div>
+          <div class="section-title">Stress test</div>
+          <div class="kv">
+            <div class="muted">Iterations</div>
+            <div>
+              <select id="stressIterations" class="button secondary" style="padding:6px 10px;height:34px;">
+                <option value="10">10</option>
+                <option value="20" selected>20</option>
+                <option value="50">50</option>
+                <option value="100">100</option>
+              </select>
+            </div>
+            <div class="muted">Inject failure every N (0=off)</div>
+            <div>
+              <select id="stressInjectEvery" class="button secondary" style="padding:6px 10px;height:34px;">
+                <option value="0" selected>0</option>
+                <option value="5">5</option>
+                <option value="10">10</option>
+                <option value="20">20</option>
+              </select>
+            </div>
+          </div>
+          <button id="stressRun" class="button secondary" style="margin-top:10px;">Run stress test</button>
+          <button id="reset" class="button secondary" style="margin-top:10px;">Reset Fresh Contract</button>
+          <div id="status" class="pill warn">Idle</div>
+          <div class="kv">
+            <div class="muted">Complexity</div><div id="complexityLabel">-</div>
+            <div class="muted">Contract verification</div><div id="verified">-</div>
+            <div class="muted">Maze exit distance</div><div id="distance">-</div>
+            <div class="muted">Shortest route proven?</div><div id="shortest">-</div>
+            <div class="muted">Algorithm used</div><div id="algoUsed">-</div>
+            <div class="muted">Solver latency</div><div id="solverLatency">-</div>
+            <div class="muted">Proof mode used</div><div id="proofModeUsed">-</div>
+            <div class="muted">Reward (pheromone)</div><div id="reward">-</div>
+            <div class="muted">Wallet pheromone balance</div><div id="balance">-</div>
+            <div class="muted">Commit gas</div><div id="commitGas">-</div>
+            <div class="muted">Verification gas</div><div id="verifyGas">-</div>
+            <div class="muted">Total gas</div><div id="totalGas">-</div>
+            <div class="muted">Total tx cost</div><div id="txCost">-</div>
+            <div class="muted">Food position</div><div id="foodpos">-</div>
+            <div class="muted">Indexed verified runs</div><div id="indexedRuns">-</div>
+            <div class="muted">Average verified distance</div><div id="avgDistance">-</div>
+            <div class="muted">Total rewards minted</div><div id="totalRewards">-</div>
+            <div class="muted">Path commits indexed</div><div id="indexedCommits">-</div>
+            <div class="muted">Proof mode mix</div><div id="modeMix">-</div>
+            <div class="muted">Leaderboard size</div><div id="leaderboardSize">-</div>
+            <div class="muted">Benchmark generated</div><div id="benchGeneratedAt">-</div>
+            <div class="muted">Benchmark range</div><div id="benchRange">-</div>
+            <div class="muted">Benchmark avg (BFS/A*/ACO)</div><div id="benchAverages">-</div>
+            <div class="muted">ACO optimal hit rate</div><div id="benchHitRate">-</div>
+            <div class="muted">Tune hit rate</div><div id="tuneHitRate">-</div>
+            <div class="muted">Tune avg latency</div><div id="tuneLatency">-</div>
+            <div class="muted">Stress success rate</div><div id="stressSuccessRate">-</div>
+            <div class="muted">Stress optimal rate</div><div id="stressOptimalRate">-</div>
+            <div class="muted">Stress avg latency</div><div id="stressAvgLatency">-</div>
+            <div class="muted">Stress failures</div><div id="stressFailures">-</div>
+            <div class="muted">Stress top errors</div><div id="stressErrors">-</div>
+          </div>
+          <div class="section-title">Ant identities</div>
+          <div class="legend" id="antLegend"></div>
+          <div class="legend">
+            <span>⬛ wall</span>
+            <span>🟪 pheromone</span>
+            <span>🟩 verified best path</span>
+            <span>🟥 food</span>
+          </div>
+          <div class="section-title">Race standings</div>
+          <div id="competitionBoard" class="competition-board empty">Run the maze to watch the ants compete.</div>
+          <div class="section-title">Proof Efficiency (Groth16)</div>
+          <div class="kv">
+            <div class="muted">Contract</div><div id="contractAddr" class="small" style="word-break:break-all;"></div>
+            <div class="muted">Active backend</div><div id="proofBackendStatus">-</div>
+            <div class="muted">Total verified runs</div><div id="totalProofs">0</div>
+            <div class="muted">Avg setup time</div><div id="avgSetupMs">-</div>
+            <div class="muted">Avg prove time</div><div id="avgProveMs">-</div>
+            <div class="muted">Avg verify time</div><div id="avgVerifyMs">-</div>
+            <div class="muted">Avg calldata size</div><div id="avgCalldataSize">-</div>
+            <div class="muted">Avg gas (active backend)</div><div id="sampleGasCost">-</div>
+            <div class="muted">Groth16 gas reduction</div><div id="groth16Savings">-</div>
+            <div class="muted">Compression vs raw logs</div><div id="compressionRatio">-</div>
+          </div>
+          <div class="section-title">Leaderboard</div>
+          <div id="leaderboard" class="leaderboard empty">No verified runs yet.</div>
+          <p class="small muted">Each reset deploys a fresh Judge matched to the current maze. The contract enforces anti-cheat commit-reveal proof + strict shortest-path threshold before reward.</p>
+          <p class="small" id="tx"></p>
+        </aside>
+      </div>
+    </div>
+    <script type="module" src="./ui.js"></script>
+  </body>
+</html>

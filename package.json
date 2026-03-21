@@ -1,0 +1,27 @@
+{
+  "name": "pouw-ant-farm",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "worker": "tsx script/antWorker.ts",
+    "test:sol": "forge test",
+    "demo:ui": "tsx script/demoServer.ts",
+    "benchmark": "tsx script/benchmarkSuite.ts",
+    "zk:setup": "tsx script/zk/setupGroth16.ts",
+    "zk:proof": "tsx script/zk/generateProof.ts"
+  },
+  "dependencies": {
+    "dotenv": "^16.6.1",
+    "ethers": "^6.15.0",
+    "express": "^4.21.2"
+  },
+  "devDependencies": {
+    "@types/express": "^4.17.23",
+    "circom2": "^0.2.22",
+    "snarkjs": "^0.7.5",
+    "tsx": "^4.20.3",
+    "typescript": "^5.9.2"
+  }
+}
