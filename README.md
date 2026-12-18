@@ -35,20 +35,18 @@ Challenge = (walletAddress, blockNumber, blockhash(N))
 Two verification modes, chosen at runtime based on cost/security trade-off:
 
 **Hash-ZK (Fast, Cost-Conscious)**
-- Verifies path continuity + food hits on-chain (~150K gas)
-- Proof is just the path + salt + keccak256 check
-- Suitable for L2 or high-throughput scenarios
+- Verifies path continuity and food hits on-chain, with the path passed as calldata
+- The proof is a keccak256 check over the path, salt, and challenge
+- Gas cost not yet measured
 
-**Groth16 SNARK (Zero-Knowledge, Ultra-Efficient)**
-- Proof generated off-chain; on-chain verification is O(1) (~180K gas)
-- Public signals: `[pathHash, challenge]` (256 bits each)
-- Proof encoded in 12KB calldata (vs. 500KB+ raw path)
-- **50:1 compression** over naive storage; suitable for mainnet
+**Groth16 SNARK**
+- Proof generated off-chain with circom and snarkjs; the contract verifies it with a Groth16 verifier
+- Public signals: `[pathHash, challenge]`
+- The proof is about 12KB; the path is still passed as calldata for the contract's continuity and food checks
+- Gas cost not yet measured
 
 #### Multi-Backend Selection
 - **Auto mode** (default): Use Groth16 if available, fallback to hash-zk
-- **Cost-Safe toggle** (UI + server-enforced): Blocks expensive hash-zk runs at high complexity; recommends Groth16 or L2
-- **Live metrics**: Real-time gas comparison; UI shows "Groth16: 20% lower (~189,260 gas/run)"
 
 ### Data Flow
 
@@ -78,7 +76,7 @@ Two verification modes, chosen at runtime based on cost/security trade-off:
         │                  │
     ┌───▼────────┐   ┌─────▼────────┐
     │ Hash-ZK    │   │ Groth16 SNARK│
-    │ (Cheap)    │   │ (Private)    │
+    │ (Cheap)    │   │ (Proof)      │
     │            │   │              │
     │ Verify:    │   │ Generate:    │
     │ - Bounds   │   │ - Circuit    │
@@ -100,14 +98,14 @@ Two verification modes, chosen at runtime based on cost/security trade-off:
 ### Impact: Measurable Efficiencies
 
 **Problem**: Store a 500-node path on Ethereum mainnet.
-- Raw path storage: 500 × 2 × 32 bytes = 32KB coordinates + overhead → ≈ **2.5M gas** (at $60/gwei, ~$150+ per run)
-- Ant Farm Hash-ZK: 128B proof + state reads → ≈ **150K gas** ($9)
-- Ant Farm Groth16: 12KB proof + state reads → ≈ **180K gas** (**~1% of raw cost**)
+- Raw path storage: 500 × 2 × 32 bytes = 32KB of coordinates. Estimated at ≈ 2.5M gas; not yet measured.
+- Ant Farm Hash-ZK: the commitment is a 32-byte hash; verification passes the full path as calldata. Gas is not yet measured.
+- Ant Farm Groth16: a 12KB proof plus the full path as calldata. Gas is not yet measured.
 
 **Problem**: Agent needs privacy (don't leak path, decisions, strategies).
-- Raw logs: All path coordinates publicly visible in block explorer
-- Hash-ZK: Only hash visible; path reconstructed out-of-band
-- Groth16: Only proof visible; path never touched by chain (genuine zero-knowledge)
+- Raw logs: All path coordinates are public in transaction calldata.
+- Hash-ZK: The path is passed as calldata at verification, so it becomes public when the path is submitted.
+- Groth16: The path is also passed as calldata (`verifyCommittedPathWithGroth16` takes `x[]` and `y[]`), so the path is public. The proof hides nothing about the path; it shows the path matches the commitment. Removing the path from calldata is listed under Future Scope.
 
 **Problem**: Scaling to 1000s of agents/day.
 - Per-agent on-chain cost drops from *millions* (raw storage) to *thousands* (proof + verification)
@@ -116,20 +114,10 @@ Two verification modes, chosen at runtime based on cost/security trade-off:
 ### Project Scope & Technical Achievements
 
 **What's Implemented:**
--   Commit-reveal-prove architecture (anti-cheat + efficiency)
--   ACO solver (pheromone-based path exploration with ~95% optimal-hit rate)
--   Dual-backend proof system (hash-zk + Groth16, 50:1 compression)
--   Gas optimizations (bytes32 salts, loop unchecking, early breaks → 16–18% savings)
--   Cost-safe mode (user-facing guardrails + server enforcement)
--   Live metrics dashboard (real-time backend comparison, gas analysis)
--   Security hardening (session binding, nonce tracking, artifact verification)
--   Full test coverage (9/9 Solidity tests, TypeScript integration tests)
-
-**What's Portfolio-Ready:**
-- Demonstrates **full-stack verifiable autonomy**: from off-chain agent → on-chain settlement
-- Shows **multi-backend architecture trade-offs**: privacy/cost/verification time
-- Illustrates **gas optimization discipline**: measurable 16–18% savings pipeline
-- Includes **production security model**: threat analysis, defenses, hardening checklist
+- Commit-reveal architecture: a path hash is committed on-chain, then the path is revealed and verified
+- ACO path solver, benchmarked against BFS and A* (75% optimal-hit rate over 24 benchmark runs)
+- Two proof backends: a hash-based check and a Groth16 zk-SNARK circuit (circom + snarkjs)
+- 9 Foundry tests for the Solidity contract, run in GitHub Actions CI on every push
 
 **What's Next (Future Scope):**
 - Groth16 compact verifier (move continuity checks into circuit; skip x[]/y[] calldata)
@@ -312,7 +300,7 @@ The final submit call returns verified route, tx hash, reward, and updated phero
 ### Design Goals
 1. **Verifiable Agent Behavior**: On-chain settlement proves the off-chain path finder acted correctly.
 2. **Anti-Cheat**: Commit-reveal-prove prevents both server tampering and proof replay.
-3. **Gas Efficiency**: Groth16 proofs are 10-50KB calldata vs. 500KB+ raw logs, reducing verification cost 50:1.
+3. **Proof Size**: Groth16 proofs are about 12KB, versus 500KB+ for raw path logs. Gas savings have not been measured.
 
 ### Threat Model
 
@@ -326,7 +314,7 @@ The final submit call returns verified route, tx hash, reward, and updated phero
 
 #### Attack: Proof Replay
 **Attack**: Attacker submits a valid proof multiple times to drain pheromone balance.
-**Defense**: Session binding + nonce tracking.
+**Defense**: Session binding and replay protection via `usedProofs`. Contract-level nonce tracking is still on the hardening checklist.
 - Each proof session is bound to a `userId` and `sessionId` (UUID).
 - Sessions expire after 5 minutes (configurable `SNARK_SESSION_TTL_MS`).
 - Once a proof is submitted, the session is deleted; re-submission gets "session not found".
@@ -354,14 +342,14 @@ Run `/api/proof-metrics` to see:
 - **Verify Time**: Submitting and verifying on-chain (gas + network latency).
 - **Calldata Size**: Actual proof encoding (typically 10-15KB for BN254 Groth16).
 
-#### Compression vs. Raw Logs
-| Method           | Typical Size | Gas per Verify | Replay Safe? |
-|------------------|--------------|-----------------|------------|
-| Hash-ZK          | 128 bytes    | ~150K           | Yes        |
-| Groth16          | 12KB         | ~180K           | Yes        |
-| Raw path logs    | 500KB+       | N/A (log cost)  | No         |
+#### Proof Size vs. Raw Logs
+| Method           | Proof Size   | Gas per Verify   | Replay Protected?  |
+|------------------|--------------|------------------|--------------------|
+| Hash-ZK          | 32-byte hash | Not yet measured | Yes (`usedProofs`) |
+| Groth16          | 12KB         | Not yet measured | Yes (`usedProofs`) |
+| Raw path logs    | 500KB+       | N/A              | No                 |
 
-Groth16 is **50:1 compression** vs. storing raw path data, and **gas-constant** regardless of path length.
+The 12KB Groth16 proof is roughly 40x smaller than the raw 500KB path. Gas per verify still needs measuring, and the path itself is still passed as calldata.
 
 ### Production Hardening Checklist
 - [ ] Deploy verifier to mainnet and set `GROTH16_VERIFIER_ADDRESS` in contract.
